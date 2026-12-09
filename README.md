@@ -103,6 +103,17 @@ dbt run --profiles-dir . --select silver+
 dbt run --profiles-dir . --select mart_daily_city_revenue+
 ```
 
+## Dashboard UI
+
+`ui/index.html` is a single-file dashboard. It runs [DuckDB-WASM](https://duckdb.org/docs/api/wasm/overview) in the browser and reads the mart tables straight from your warehouse file. Nothing is uploaded.
+
+```bash
+python -m http.server 8000 --directory ui
+# open http://localhost:8000 and choose "Open warehouse (.duckdb)"
+```
+
+It shows GMV, delivered orders, AOV and cancel rate, a daily GMV chart, p50/p90 delivery time by hour, the top 10 restaurants and a city breakdown. You can filter by date range and city. It reads `mart_daily_city_revenue`, `fact_orders` and `dim_restaurant` from the `mart` schema, or from `main_mart` if they landed there. **Load demo data** fills it with randomly generated orders, so you can try it without a warehouse.
+
 ## Project layout
 ```
 .
@@ -115,6 +126,8 @@ dbt run --profiles-dir . --select mart_daily_city_revenue+
 │   ├── gold/
 │   └── mart/
 │       └── schema.yml      # mart docs
+├── ui/
+│   └── index.html          # browser dashboard (DuckDB-WASM)
 ├── snapshots/
 │   └── zomato_snapshot.sql
 └── sql/

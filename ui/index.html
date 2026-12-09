@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dine Insights</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f6f6f4;
+    --surface-1: #ffffff;
+    --border: #e4e4e0;
+    --grid: #ececea;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --accent: #257de0;
+    --warn-bg: #fff4d6;
+    --warn-text: #6b4a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-0: #111111;
+      --surface-1: #191919;
+      --border: #2e2e2e;
+      --grid: #262626;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --accent: #338ced;
+      --warn-bg: #3a2e0c;
+      --warn-text: #f2d48a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--surface-0);
+    color: var(--text-primary);
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+    padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--surface-1);
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  #source { color: var(--text-secondary); font-size: 13px; flex: 1; min-width: 200px; }
+  .btn {
+    font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  }
+  .btn:hover { border-color: var(--text-secondary); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 48px; }
+  #banner {
+    display: none; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px;
+    background: var(--warn-bg); color: var(--warn-text); font-size: 13px;
+  }
+  #error { display: none; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px;
+    border: 1px solid #ec4647; color: var(--text-primary); white-space: pre-wrap; font-size: 13px; }
+  #empty { text-align: center; padding: 80px 20px; color: var(--text-secondary); }
+  #empty h2 { color: var(--text-primary); font-size: 20px; margin: 0 0 8px; }
+  #empty code { background: var(--surface-1); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border); }
+  #dash { display: none; }
+  #dash.loading .refresh { opacity: .45; transition: opacity .15s; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 16px; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+  .filters select, .filters input {
+    font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  }
+  #range-note { font-size: 12px; color: var(--text-secondary); padding-bottom: 7px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
+  .tile { padding: 14px 16px; }
+  .tile .label { font-size: 12px; color: var(--text-secondary); }
+  .tile .value { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .sub { font-size: 12px; color: var(--text-secondary); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { padding: 14px 16px; min-width: 0; }
+  .card.wide { grid-column: 1 / -1; }
+  .card h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .card .desc { margin: 2px 0 8px; font-size: 12px; color: var(--text-secondary); }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .legend span::before {
+    content: ""; display: inline-block; width: 14px; height: 2px; vertical-align: middle;
+    margin-right: 6px; background: var(--c); border-radius: 1px;
+  }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart svg:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .axis text { fill: var(--text-secondary); font-size: 11px; }
+  .gridline { stroke: var(--grid); stroke-width: 1; }
+  .baseline { stroke: var(--text-secondary); stroke-width: 1; opacity: .5; }
+  .crosshair { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 3; }
+  .bar:hover, .bar:focus { filter: brightness(1.12); outline: none; }
+  .nodata { color: var(--text-secondary); font-size: 13px; padding: 40px 0; text-align: center; }
+  .tooltip {
+    position: absolute; pointer-events: none; z-index: 5; display: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); white-space: nowrap;
+  }
+  .tooltip .t-head { color: var(--text-secondary); margin-bottom: 4px; }
+  .tooltip .t-row { display: flex; align-items: center; gap: 8px; }
+  .tooltip .t-key { width: 12px; height: 2px; border-radius: 1px; }
+  .tooltip .t-val { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tooltip .t-name { color: var(--text-secondary); }
+  details { margin-top: 8px; font-size: 12px; }
+  details summary { cursor: pointer; color: var(--text-secondary); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: var(--text-secondary); font-size: 12px; }
+  .scroll { max-height: 320px; overflow: auto; }
+  @media (max-width: 800px) {
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dine Insights</h1>
+  <div id="source">No data loaded</div>
+  <label class="btn primary" id="open-label">
+    Open warehouse (.duckdb)
+    <input type="file" id="file" accept=".duckdb,.db" hidden>
+  </label>
+  <button class="btn" id="demo">Load demo data</button>
+</header>
+
+<main>
+  <div id="banner">Demo mode: these numbers are randomly generated, not real orders. Open your <code>.duckdb</code> warehouse to see real figures.</div>
+  <div id="error"></div>
+
+  <section id="empty">
+    <h2>Open your dbt warehouse</h2>
+    <p>Run <code>dbt run</code>, then open the DuckDB file from <code>profiles.yml</code>.<br>
+      The file is read in your browser and is never uploaded.</p>
+  </section>
+
+  <section id="dash">
+    <div class="filters">
+      <label>Date range
+        <select id="preset">
+          <option value="all">All time</option>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      <label id="from-wrap" hidden>From <input type="date" id="from"></label>
+      <label id="to-wrap" hidden>To <input type="date" id="to"></label>
+      <label>City
+        <select id="city"><option value="">All cities</option></select>
+      </label>
+      <span id="range-note"></span>
+    </div>
+
+    <div class="tiles refresh">
+      <div class="tile"><div class="label">GMV (delivered)</div><div class="value" id="k-gmv">–</div><div class="sub" id="k-gmv-sub"></div></div>
+      <div class="tile"><div class="label">Delivered orders</div><div class="value" id="k-del">–</div><div class="sub" id="k-del-sub"></div></div>
+      <div class="tile"><div class="label">Average order value</div><div class="value" id="k-aov">–</div><div class="sub">GMV ÷ delivered orders</div></div>
+      <div class="tile"><div class="label">Cancel rate</div><div class="value" id="k-cancel">–</div><div class="sub" id="k-cancel-sub"></div></div>
+    </div>
+
+    <div class="grid refresh">
+      <div class="card wide">
+        <h3>Daily GMV</h3>
+        <p class="desc">Sum of delivered order value per day · mart_daily_city_revenue</p>
+        <div class="chart" id="c-daily"></div>
+      </div>
+      <div class="card">
+        <h3>Delivery time by hour of day</h3>
+        <p class="desc">Minutes from order to delivery, delivered orders · fact_orders</p>
+        <div class="legend"><span style="--c: var(--series-1)">p50 (median)</span><span style="--c: var(--series-2)">p90</span></div>
+        <div class="chart" id="c-sla"></div>
+      </div>
+      <div class="card">
+        <h3>Top 10 restaurants by delivered revenue</h3>
+        <p class="desc">fact_orders joined to dim_restaurant</p>
+        <div class="chart" id="c-top"></div>
+      </div>
+      <div class="card wide">
+        <h3>By city</h3>
+        <p class="desc">mart_daily_city_revenue, summed over the selected dates</p>
+        <div class="scroll" id="t-city"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+// DuckDB-WASM runs the queries in the browser. Change the version here if your
+// warehouse was written by a newer DuckDB than this build can read.
+const DUCKDB_WASM = 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.29.0/+esm';
+
+const $ = (id) => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+let duckdb, db, conn;
+let T = {};            // resolved table names
+let bounds = null;     // { min, max } dates as YYYY-MM-DD
+let runToken = 0;
+
+// ---------- formatting ----------
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const inrCompact = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1 });
+const int = new Intl.NumberFormat('en-IN');
+const pct = new Intl.NumberFormat('en-IN', { style: 'percent', maximumFractionDigits: 1 });
+const num1 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+const fmtMoney = (v) => v == null || isNaN(v) ? '–' : inr.format(v);
+const fmtDate = (s) => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDateShort = (s) => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+// ---------- DuckDB ----------
+async function initDuckDB() {
+  if (db) return;
+  setSource('Loading DuckDB…');
+  duckdb = await import(DUCKDB_WASM);
+  const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+  const workerUrl = URL.createObjectURL(
+    new Blob([`importScripts("${bundle.mainWorker}");`], { type: 'text/javascript' }));
+  const worker = new Worker(workerUrl);
+  db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING), worker);
+  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+  URL.revokeObjectURL(workerUrl);
+}
+
+async function freshConnection() {
+  if (conn) { await conn.close(); }
+  await db.reset?.();
+  conn = await db.connect();
+}
+
+async function q(sql, params = []) {
+  let res;
+  if (params.length) {
+    const stmt = await conn.prepare(sql);
+    try { res = await stmt.query(...params); } finally { await stmt.close(); }
+  } else {
+    res = await conn.query(sql);
+  }
+  return res.toArray().map((r) => {
+    const o = r.toJSON();
+    for (const k in o) if (typeof o[k] === 'bigint') o[k] = Number(o[k]);
+    return o;
+  });
+}
+
+const ident = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+
+async function resolveTables(catalog) {
+  const needed = ['mart_daily_city_revenue', 'fact_orders', 'dim_restaurant'];
+  const rows = await q(
+    `select table_catalog, table_schema, table_name from information_schema.tables
+     where table_catalog = ? and table_name in ('mart_daily_city_revenue','fact_orders','dim_restaurant')
+     order by case when table_schema = 'mart' then 0 when table_schema like '%mart' then 1 else 2 end`,
+    [catalog]);
+  T = {};
+  for (const r of rows) {
+    if (!T[r.table_name]) T[r.table_name] = `${ident(r.table_catalog)}.${ident(r.table_schema)}.${ident(r.table_name)}`;
+  }
+  const missing = needed.filter((n) => !T[n]);
+  if (missing.length) {
+    throw new Error(`The warehouse has no ${missing.join(', ')} table. Run \`dbt run\` first so the mart models exist.`);
+  }
+}
+
+// ---------- loading ----------
+async function openWarehouse(file) {
+  await initDuckDB();
+  setSource(`Opening ${file.name}…`);
+  await freshConnection();
+  await db.dropFiles?.();
+  await db.registerFileHandle('warehouse.duckdb', file, duckdb.DuckDBDataProtocol.BROWSER_FILEREADER, true);
+  await conn.query(`ATTACH 'warehouse.duckdb' AS wh (READ_ONLY)`);
+  await resolveTables('wh');
+  $('banner').style.display = 'none';
+  await startDashboard(file.name);
+}
+
+async function loadDemo() {
+  await initDuckDB();
+  setSource('Generating demo data…');
+  await freshConnection();
+  // Simulated rows shaped like the dbt marts. Same SQL as models/mart/mart_daily_city_revenue.sql.
+  await conn.query(`
+    select setseed(0.42);
+    create or replace schema mart;
+    create table mart.dim_restaurant as
+      select i as restaurant_id,
+             (['Spice','Tandoor','Masala','Biryani','Dosa','Curry','Thali','Chaat','Kebab','Momo','Pizza','Wok'])[1 + i % 12]
+               || ' ' || (['House','Corner','Express','Kitchen','Point'])[1 + (i // 12) % 5] as name,
+             (['Bengaluru','Mumbai','Delhi','Pune','Hyderabad'])[1 + i % 5] as city
+      from range(0, 60) t(i);
+    create table mart.fact_orders as
+      with base as (
+        select o as order_id,
+               date '2026-09-01' + cast(floor(random() * 91) as integer) as date_key,
+               (array[8,9,11,12,12,13,13,14,15,17,19,19,20,20,20,21,21,22,23,1])[1 + cast(floor(random() * 20) as integer)] as order_hour,
+               cast(floor(pow(random(), 1.6) * 60) as integer) as restaurant_id,
+               random() as r1, random() as r2, random() as r3
+        from range(1, 30001) t(o)
+      )
+      select order_id, date_key, order_hour, restaurant_id,
+             case when r1 < 0.07 then 'Cancelled' else 'Delivered' end as order_status,
+             round(180 + r2 * r2 * 900, 2) as sales_amount,
+             round(22 + r3 * 14 + case when order_hour between 19 and 22 then 8 else 0 end
+                   + case when r3 > 0.92 then 25 else 0 end, 1) as delivery_time_min
+      from base;
+    create table mart.mart_daily_city_revenue as
+      select f.date_key, r.city,
+             count(*) as order_count,
+             count(*) filter (where f.order_status = 'Delivered') as delivered_count,
+             count(*) filter (where f.order_status = 'Cancelled') as cancelled_count,
+             count(*) filter (where f.order_status = 'Cancelled')::double / nullif(count(*), 0) as cancel_rate,
+             sum(f.sales_amount) filter (where f.order_status = 'Delivered') as gmv,
+             sum(f.sales_amount) filter (where f.order_status = 'Delivered')::double
+               / nullif(count(*) filter (where f.order_status = 'Delivered'), 0) as aov
+      from mart.fact_orders f join mart.dim_restaurant r on f.restaurant_id = r.restaurant_id
+      group by 1, 2;
+  `);
+  await resolveTables('memory');
+  $('banner').style.display = 'block';
+  await startDashboard('Demo data (simulated)');
+}
+
+async function startDashboard(label) {
+  const [b] = await q(`select strftime(min(cast(date_key as date)), '%Y-%m-%d') as min,
+                              strftime(max(cast(date_key as date)), '%Y-%m-%d') as max from ${T.mart_daily_city_revenue}`);
+  if (!b.min) throw new Error('mart_daily_city_revenue is empty.');
+  bounds = b;
+  const cities = await q(`select distinct city from ${T.mart_daily_city_revenue} where city is not null order by 1`);
+  const sel = $('city');
+  sel.replaceChildren(new Option('All cities', ''));
+  for (const c of cities) sel.add(new Option(c.city, c.city));
+  $('preset').value = 'all';
+  $('from').value = b.min; $('to').value = b.max;
+  $('from').min = $('to').min = b.min; $('from').max = $('to').max = b.max;
+  syncCustomInputs();
+  setSource(`${label} · ${fmtDate(b.min)} – ${fmtDate(b.max)}`);
+  $('empty').style.display = 'none';
+  $('dash').style.display = 'block';
+  await refresh();
+}
+
+// ---------- filters ----------
+function addDays(s, n) {
+  const d = new Date(s + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function currentRange() {
+  const p = $('preset').value;
+  if (p === 'all') return [bounds.min, bounds.max];
+  if (p === 'custom') {
+    let a = $('from').value || bounds.min, b = $('to').value || bounds.max;
+    return a <= b ? [a, b] : [b, a];
+  }
+  const from = addDays(bounds.max, -(Number(p) - 1));
+  return [from < bounds.min ? bounds.min : from, bounds.max];
+}
+function syncCustomInputs() {
+  const custom = $('preset').value === 'custom';
+  $('from-wrap').hidden = $('to-wrap').hidden = !custom;
+}
+
+// ---------- queries + render ----------
+async function refresh() {
+  const token = ++runToken;
+  const [from, to] = currentRange();
+  const city = $('city').value;
+  $('range-note').textContent = `${fmtDate(from)} – ${fmtDate(to)}` +
+    ($('preset').value !== 'all' && $('preset').value !== 'custom' ? ' (relative to the latest date in the data)' : '');
+  $('dash').classList.add('loading');
+  try {
+    const dcrWhere = `cast(date_key as date) between cast(? as date) and cast(? as date) and (? = '' or city = ?)`;
+    const dcrP = [from, to, city, city];
+    const foWhere = `f.order_status = 'Delivered'
+      and cast(f.date_key as date) between cast(? as date) and cast(? as date) and (? = '' or r.city = ?)`;
+
+    const [kpi, daily, sla, top, byCity] = await Promise.all([
+      q(`select coalesce(sum(gmv), 0)::double as gmv, coalesce(sum(delivered_count), 0)::bigint as delivered,
+                coalesce(sum(order_count), 0)::bigint as orders, coalesce(sum(cancelled_count), 0)::bigint as cancelled
+         from ${T.mart_daily_city_revenue} where ${dcrWhere}`, dcrP),
+      q(`select strftime(cast(date_key as date), '%Y-%m-%d') as d, coalesce(sum(gmv), 0)::double as gmv,
+                coalesce(sum(delivered_count), 0)::bigint as delivered
+         from ${T.mart_daily_city_revenue} where ${dcrWhere} group by 1 order by 1`, dcrP),
+      q(`select f.order_hour::integer as h,
+                quantile_cont(f.delivery_time_min, 0.5)::double as p50,
+                quantile_cont(f.delivery_time_min, 0.9)::double as p90,
+                count(*)::bigint as n
+         from ${T.fact_orders} f join ${T.dim_restaurant} r on f.restaurant_id = r.restaurant_id
+         where ${foWhere} and f.delivery_time_min is not null group by 1 order by 1`, dcrP),
+      q(`select r.name, r.city, sum(f.sales_amount)::double as revenue, count(*)::bigint as orders
+         from ${T.fact_orders} f join ${T.dim_restaurant} r on f.restaurant_id = r.restaurant_id
+         where ${foWhere} group by r.restaurant_id, r.name, r.city order by revenue desc limit 10`, dcrP),
+      q(`select city, sum(order_count)::bigint as orders, sum(delivered_count)::bigint as delivered,
+                sum(cancelled_count)::bigint as cancelled, coalesce(sum(gmv), 0)::double as gmv
+         from ${T.mart_daily_city_revenue} where ${dcrWhere} group by 1 order by gmv desc`, dcrP),
+    ]);
+    if (token !== runToken) return;
+    renderKpis(kpi[0], daily.length);
+    renderDaily(daily);
+    renderSla(sla);
+    renderTop(top);
+    renderCityTable(byCity);
+    showError(null);
+  } catch (e) {
+    if (token === runToken) showError(e);
+  } finally {
+    if (token === runToken) $('dash').classList.remove('loading');
+  }
+}
+
+function renderKpis(k, days) {
+  $('k-gmv').textContent = fmtMoney(k.gmv);
+  $('k-gmv-sub').textContent = days ? `${fmtMoney(k.gmv / days)} per day` : '';
+  $('k-del').textContent = int.format(k.delivered);
+  $('k-del-sub').textContent = `of ${int.format(k.orders)} orders`;
+  $('k-aov').textContent = k.delivered ? fmtMoney(k.gmv / k.delivered) : '–';
+  $('k-cancel').textContent = k.orders ? pct.format(k.cancelled / k.orders) : '–';
+  $('k-cancel-sub').textContent = `${int.format(k.cancelled)} cancelled`;
+}
+
+function renderDaily(rows) {
+  lineChart($('c-daily'), {
+    x: rows.map((r) => r.d),
+    xLabel: fmtDateShort,
+    xTip: fmtDate,
+    series: [{ name: 'GMV', color: 'var(--series-1)', values: rows.map((r) => r.gmv) }],
+    yFormat: (v) => inrCompact.format(v),
+    tipFormat: (v) => fmtMoney(v),
+    height: 240,
+    table: { head: ['Date', 'GMV', 'Delivered orders'], rows: rows.map((r) => [fmtDate(r.d), fmtMoney(r.gmv), int.format(r.delivered)]) },
+  });
+}
+
+function renderSla(rows) {
+  const byHour = new Map(rows.map((r) => [r.h, r]));
+  const hours = Array.from({ length: 24 }, (_, i) => i);
+  const hh = (h) => String(h).padStart(2, '0') + ':00';
+  lineChart($('c-sla'), {
+    x: hours,
+    xLabel: (h) => (h % 3 === 0 ? hh(h) : ''),
+    xTip: (h) => `${hh(h)} – ${hh(h).slice(0, 2)}:59 · ${int.format(byHour.get(h)?.n ?? 0)} orders`,
+    series: [
+      { name: 'p50', color: 'var(--series-1)', values: hours.map((h) => byHour.get(h)?.p50 ?? null) },
+      { name: 'p90', color: 'var(--series-2)', values: hours.map((h) => byHour.get(h)?.p90 ?? null) },
+    ],
+    yFormat: (v) => `${num1.format(v)}m`,
+    tipFormat: (v) => `${num1.format(v)} min`,
+    yZero: true,
+    directLabels: true,
+    height: 240,
+    table: { head: ['Hour', 'p50 (min)', 'p90 (min)', 'Orders'],
+      rows: rows.map((r) => [hh(r.h), num1.format(r.p50), num1.format(r.p90), int.format(r.n)]) },
+  });
+}
+
+function renderTop(rows) {
+  barChart($('c-top'), {
+    rows: rows.map((r) => ({ label: r.name, sub: r.city, value: r.revenue, extra: `${int.format(r.orders)} orders` })),
+    format: (v) => inrCompact.format(v),
+    tipFormat: fmtMoney,
+    color: 'var(--series-1)',
+  });
+}
+
+function renderCityTable(rows) {
+  const t = buildTable(['City', 'Orders', 'Delivered', 'Cancel rate', 'GMV', 'AOV'],
+    rows.map((r) => [r.city ?? '(unknown)', int.format(r.orders), int.format(r.delivered),
+      r.orders ? pct.format(r.cancelled / r.orders) : '–', fmtMoney(r.gmv),
+      r.delivered ? fmtMoney(r.gmv / r.delivered) : '–']));
+  $('t-city').replaceChildren(rows.length ? t : noData());
+}
+
+// ---------- chart helpers ----------
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function niceTicks(min, max, count = 4) {
+  if (min === max) { max = min + 1; }
+  const span = max - min;
+  const step0 = span / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= count) ?? 10 * mag;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(+v.toFixed(10));
+  return ticks;
+}
+function noData() {
+  const d = document.createElement('div');
+  d.className = 'nodata';
+  d.textContent = 'No data for this selection.';
+  return d;
+}
+function buildTable(head, rows) {
+  const table = document.createElement('table');
+  const tr = table.createTHead().insertRow();
+  for (const h of head) { const th = document.createElement('th'); th.textContent = h; tr.appendChild(th); }
+  const body = table.createTBody();
+  for (const r of rows) {
+    const row = body.insertRow();
+    for (const c of r) row.insertCell().textContent = c;
+  }
+  return table;
+}
+function dataDetails(table) {
+  const d = document.createElement('details');
+  const s = document.createElement('summary');
+  s.textContent = 'Show data';
+  const wrap = document.createElement('div');
+  wrap.className = 'scroll';
+  wrap.appendChild(buildTable(table.head, table.rows));
+  d.append(s, wrap);
+  return d;
+}
+function makeTooltip(host) {
+  const tip = document.createElement('div');
+  tip.className = 'tooltip';
+  host.appendChild(tip);
+  return {
+    show(head, rows, x, y) {
+      tip.replaceChildren();
+      const h = document.createElement('div'); h.className = 't-head'; h.textContent = head; tip.appendChild(h);
+      for (const r of rows) {
+        const row = document.createElement('div'); row.className = 't-row';
+        if (r.color) { const k = document.createElement('span'); k.className = 't-key'; k.style.background = r.color; row.appendChild(k); }
+        const v = document.createElement('span'); v.className = 't-val'; v.textContent = r.value;
+        const n = document.createElement('span'); n.className = 't-name'; n.textContent = r.name;
+        row.append(v, n);
+        tip.appendChild(row);
+      }
+      tip.style.display = 'block';
+      const hw = host.clientWidth, tw = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(hw - tw, x + 12)) + 'px';
+      tip.style.top = Math.max(0, y - tip.offsetHeight - 8) + 'px';
+    },
+    hide() { tip.style.display = 'none'; },
+  };
+}
+
+function lineChart(host, o) {
+  host.replaceChildren();
+  const all = o.series.flatMap((s) => s.values).filter((v) => v != null);
+  if (!all.length) { host.appendChild(noData()); return; }
+  const W = Math.max(host.clientWidth, 280), H = o.height ?? 220;
+  const m = { t: 10, r: o.directLabels ? 36 : 12, b: 24, l: 52 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const n = o.x.length;
+  const ticks = niceTicks(o.yZero ? 0 : Math.min(0, ...all), Math.max(...all));
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const X = (i) => m.l + (n === 1 ? iw / 2 : (i * iw) / (n - 1));
+  const Y = (v) => m.t + ih - ((v - y0) / (y1 - y0)) * ih;
+
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, tabindex: 0, role: 'img',
+    'aria-label': `${o.series.map((s) => s.name).join(' and ')} line chart. Use arrow keys to read values.` }, host);
+  const ax = el('g', { class: 'axis' }, svg);
+  for (const t of ticks) {
+    el('line', { class: t === y0 ? 'baseline' : 'gridline', x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, ax);
+    el('text', { x: m.l - 8, y: Y(t) + 4, 'text-anchor': 'end' }, ax).textContent = o.yFormat(t);
+  }
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70))));
+  o.x.forEach((x, i) => {
+    const lab = o.xLabel(x);
+    if (!lab || (n > 24 && i % every !== 0)) return;
+    el('text', { x: X(i), y: H - 6, 'text-anchor': 'middle' }, ax).textContent = lab;
+  });
+
+  for (const s of o.series) {
+    let d = '', pen = false;
+    s.values.forEach((v, i) => {
+      if (v == null) { pen = false; return; }
+      d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`;
+      pen = true;
+    });
+    el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    if (n === 1 || s.values.filter((v) => v != null).length === 1) {
+      s.values.forEach((v, i) => v != null && el('circle', { cx: X(i), cy: Y(v), r: 4, fill: s.color }, svg));
+    }
+    if (o.directLabels) {
+      let li = s.values.length - 1;
+      while (li >= 0 && s.values[li] == null) li--;
+      if (li >= 0) {
+        el('text', { x: X(li) + 6, y: Y(s.values[li]) + 4, class: 'axis', fill: 'var(--text-secondary)', 'font-size': 11 }, svg)
+          .textContent = s.name;
+      }
+    }
+  }
+
+  const hair = el('line', { class: 'crosshair', y1: m.t, y2: m.t + ih, visibility: 'hidden' }, svg);
+  const dots = o.series.map((s) => el('circle', { r: 4, fill: s.color, stroke: 'var(--surface-1)', 'stroke-width': 2, visibility: 'hidden' }, svg));
+  const tip = makeTooltip(host);
+  let cur = -1;
+  const show = (i) => {
+    cur = i;
+    hair.setAttribute('x1', X(i)); hair.setAttribute('x2', X(i)); hair.setAttribute('visibility', 'visible');
+    o.series.forEach((s, k) => {
+      const v = s.values[i];
+      if (v == null) { dots[k].setAttribute('visibility', 'hidden'); return; }
+      dots[k].setAttribute('cx', X(i)); dots[k].setAttribute('cy', Y(v)); dots[k].setAttribute('visibility', 'visible');
+    });
+    const scale = host.clientWidth / W;
+    tip.show(o.xTip(o.x[i]),
+      o.series.map((s) => ({ color: s.color, name: s.name, value: s.values[i] == null ? 'no orders' : o.tipFormat(s.values[i]) })),
+      X(i) * scale, m.t * scale + 10);
+  };
+  const hide = () => { cur = -1; hair.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); tip.hide(); };
+  const overlay = el('rect', { x: m.l, y: m.t, width: iw, height: ih, fill: 'transparent' }, svg);
+  overlay.addEventListener('pointermove', (e) => {
+    const r = svg.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * W;
+    show(Math.max(0, Math.min(n - 1, Math.round(n === 1 ? 0 : ((px - m.l) / iw) * (n - 1)))));
+  });
+  overlay.addEventListener('pointerleave', hide);
+  svg.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      show(Math.max(0, Math.min(n - 1, (cur < 0 ? 0 : cur + (e.key === 'ArrowRight' ? 1 : -1)))));
+    } else if (e.key === 'Escape') hide();
+  });
+  svg.addEventListener('blur', hide);
+  if (o.table) host.appendChild(dataDetails(o.table));
+}
+
+function barChart(host, o) {
+  host.replaceChildren();
+  if (!o.rows.length) { host.appendChild(noData()); return; }
+  const W = Math.max(host.clientWidth, 280);
+  const rowH = 26, gap = 2, labelW = Math.min(170, W * 0.4), valueW = 64;
+  const H = o.rows.length * (rowH + gap);
+  const iw = W - labelW - valueW;
+  const max = Math.max(...o.rows.map((r) => r.value), 1);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'list', 'aria-label': 'Top restaurants bar chart' }, host);
+  const tip = makeTooltip(host);
+  o.rows.forEach((r, i) => {
+    const y = i * (rowH + gap);
+    const g = el('g', { class: 'bar', tabindex: 0, role: 'listitem',
+      'aria-label': `${r.label}, ${r.sub}: ${o.tipFormat(r.value)}` }, svg);
+    el('rect', { x: 0, y, width: W, height: rowH + gap, fill: 'transparent' }, g);
+    const name = el('text', { x: 0, y: y + rowH / 2 + 4, fill: 'var(--text-primary)', 'font-size': 12 }, g);
+    name.textContent = truncate(r.label, Math.floor(labelW / 7));
+    const w = Math.max(2, (r.value / max) * (iw - 8));
+    const x0 = labelW, bh = rowH - 8, by = y + 4, rad = Math.min(4, w / 2);
+    el('path', { fill: o.color, d:
+      `M${x0},${by}H${x0 + w - rad}Q${x0 + w},${by} ${x0 + w},${by + rad}V${by + bh - rad}` +
+      `Q${x0 + w},${by + bh} ${x0 + w - rad},${by + bh}H${x0}Z` }, g);
+    el('text', { x: x0 + w + 6, y: y + rowH / 2 + 4, fill: 'var(--text-secondary)', 'font-size': 11 }, g)
+      .textContent = o.format(r.value);
+    const showTip = (px, py) => tip.show(`${r.label} · ${r.sub}`, [{ color: o.color, name: r.extra, value: o.tipFormat(r.value) }], px, py);
+    g.addEventListener('pointermove', (e) => {
+      const b = host.getBoundingClientRect();
+      showTip(e.clientX - b.left, e.clientY - b.top);
+    });
+    g.addEventListener('pointerleave', () => tip.hide());
+    g.addEventListener('focus', () => { const s = host.clientWidth / W; showTip((x0 + w) * s, y * s + 8); });
+    g.addEventListener('blur', () => tip.hide());
+  });
+  host.appendChild(dataDetails({ head: ['Restaurant', 'City', 'Delivered revenue', 'Orders'],
+    rows: o.rows.map((r) => [r.label, r.sub, o.tipFormat(r.value), r.extra.replace(' orders', '')]) }));
+}
+function truncate(s, n) { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+// ---------- UI wiring ----------
+function setSource(t) { $('source').textContent = t; }
+function showError(e) {
+  const box = $('error');
+  if (!e) { box.style.display = 'none'; return; }
+  console.error(e);
+  box.textContent = String(e.message ?? e);
+  box.style.display = 'block';
+}
+async function guarded(fn) {
+  $('demo').disabled = true;
+  try { await fn(); } catch (e) { showError(e); setSource('No data loaded'); }
+  finally { $('demo').disabled = false; }
+}
+
+$('file').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (f) guarded(() => openWarehouse(f));
+  e.target.value = '';
+});
+$('demo').addEventListener('click', () => guarded(loadDemo));
+$('preset').addEventListener('change', () => { syncCustomInputs(); refresh(); });
+for (const id of ['from', 'to', 'city']) $(id).addEventListener('change', () => refresh());
+let resizeTimer;
+window.addEventListener('resize', () => {
+  if (!bounds) return;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(refresh, 150);
+});
+</script>
+</body>
+</html>
