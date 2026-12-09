@@ -1,0 +1,7 @@
+zomato:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: /Volumes/CRUCIAL SSD/projects/etl-pipeline/zomato_wh.duckdb
+      threads: 1

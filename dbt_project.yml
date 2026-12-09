@@ -1,0 +1,26 @@
+name: zomato
+version: '1.0.0'
+config-version: 2
+
+profile: zomato
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  zomato:
+    silver:
+      +schema: silver
+      +materialized: view
+    gold:
+      +schema: gold
+      +materialized: table
+    mart:
+      +schema: mart
+      +materialized: table
+
+snapshots:
+  zomato:
+    +target_schema: snapshot

@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: One row per order date with calendar attributes.
+    columns:
+      - name: date_key
+        description: Calendar date, joined to fact_orders.date_key and fact_reviews.date_key.
+
+  - name: dim_restaurant
+    description: One row per restaurant with cleaned rating, cost and license attributes.
+
+  - name: dim_food
+    description: One row per food item with its vegetarian flag.
+
+  - name: dim_user
+    description: One row per customer with demographic attributes and parsed income bounds.
+
+  - name: dim_payment_method
+    description: Distinct payment methods used on orders.
+
+  - name: dim_order_status
+    description: Distinct order statuses.
+
+  - name: dim_menu
+    description: Menu bridge between restaurants and food items, with parsed price.
+
+  - name: fact_orders
+    description: "One row per order with foreign keys and order amounts. Grain: order_id."
+    columns:
+      - name: order_id
+        description: Unique order identifier and primary key of this fact.
+      - name: sales_amount
+        description: Total sales amount of the order.
+
+  - name: fact_order_items
+    description: "One row per order line item with price, quantity and line amount. Grain: order_item_id."
+
+  - name: fact_reviews
+    description: One row per customer review with its rating and date.
+
+  - name: mart_delivery_sla
+    description: Hourly delivery SLA percentiles by date and city, for delivered orders only.
+    columns:
+      - name: order_date
+        description: Order date, joined to dim_date.
+      - name: city
+        description: City label from the restaurant dimension.
+      - name: order_hour
+        description: Hour of the order timestamp, 0 through 23.
+      - name: p50
+        description: Median delivery time in minutes, rounded to two decimals.
+      - name: p90
+        description: 90th percentile delivery time in minutes, rounded to two decimals.
+
+  - name: mart_restaurant_performance
+    description: Per-restaurant revenue, customer rating and delivery time, built from fact_orders and dim_restaurant.
+    columns:
+      - name: restaurant_id
+        description: Restaurant identifier, joined to dim_restaurant.
+      - name: delivered_revenue
+        description: Sum of sales_amount for delivered orders.
+      - name: total_sales_amount
+        description: Sum of sales_amount across all order statuses.
+      - name: avg_customer_rating
+        description: Average of non-null customer ratings on orders.
+      - name: avg_delivery_time_min
+        description: Average delivery time in minutes for delivered orders.
+
+  - name: mart_daily_city_revenue
+    description: Daily city-level order funnel and revenue metrics, built from fact_orders and dim_restaurant.
+    columns:
+      - name: date_key
+        description: Order date, joined to dim_date.
+      - name: city
+        description: City label from the restaurant dimension.
+      - name: order_count
+        description: All orders placed on that date in that city.
+      - name: delivered_count
+        description: Orders with status Delivered.
+      - name: cancelled_count
+        description: Orders with status Cancelled.
+      - name: cancel_rate
+        description: Cancelled orders divided by all orders, between 0 and 1.
+      - name: gmv
+        description: Gross merchandise value, the sum of sales_amount for delivered orders.
+      - name: aov
+        description: Average order value, gmv divided by delivered_count.

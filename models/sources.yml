@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw CSV data loaded from the MinIO bronze bucket into the DuckDB warehouse.
+    schema: main
+    tables:
+      - name: food
+        description: Food items with their vegetarian/non-vegetarian flag.
+      - name: menu
+        description: Menu entries linking restaurants to food items. All columns are text because one source row is malformed.
+      - name: order_items
+        description: Individual line items belonging to an order.
+      - name: orders
+        description: One row per order, including amounts, payment method and delivery details.
+      - name: restaurant
+        description: Restaurant master data. Some text columns hold placeholders such as "--" and "Too Few Ratings".
+      - name: reviews
+        description: Customer reviews attached to orders.
+      - name: users
+        description: Customer master data. Column names with spaces are quoted in the source.

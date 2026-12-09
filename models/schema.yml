@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: silver_food
+    description: One food item per row. The raw vegetarian flag is kept and parsed into a boolean.
+    columns:
+      - name: f_id
+        description: Food identifier used by menu and order_items.
+      - name: is_veg
+        description: True for Veg, false for Non-veg, null where the source flag is missing.
+
+  - name: silver_menu
+    description: Menu entries by restaurant and food item. Raw price text is kept alongside a parsed numeric value.
+    columns:
+      - name: price
+        description: Original price text, including values like "₹200 FOR TWO".
+      - name: price_value
+        description: Numeric price parsed out of the price text.
+      - name: price_is_for_two
+        description: True when the source price was labelled "FOR TWO".
+
+  - name: silver_order_items
+    description: Line items of orders with quantity and line amount.
+    columns:
+      - name: order_id
+        description: Foreign key to silver_orders.
+
+  - name: silver_orders
+    description: Clean order facts including timestamps, amounts and delivery details.
+    columns:
+      - name: order_id
+        description: Unique order identifier.
+      - name: order_date
+        description: Calendar date the order was placed.
+
+  - name: silver_restaurant
+    description: Restaurant master data with every row retained. Raw text is kept alongside parsed values.
+    columns:
+      - name: restaurant_id
+        description: Unique restaurant identifier, renamed from the source id column.
+      - name: rating
+        description: Numeric rating; null where the source has "--", with the original kept in rating_raw.
+      - name: rating_count
+        description: Numeric lower bound parsed from strings like "50+ ratings" or "1K+ ratings"; null for "Too Few Ratings".
+      - name: rating_count_approximate
+        description: True when the source rating count had a "+" suffix, i.e. the number is a lower bound.
+      - name: cost
+        description: Cost for two parsed from the rupee string, with the original kept in cost_raw.
+      - name: license_id
+        description: License number; null where the source holds the placeholder "license".
+
+  - name: silver_reviews
+    description: Customer reviews linked to orders.
+    columns:
+      - name: rating
+        description: Review score given by the customer.
+
+  - name: silver_users
+    description: Customer master data with column names standardised to snake_case. Raw income brackets are kept with parsed bounds.
+    columns:
+      - name: user_id
+        description: Unique customer identifier.
+      - name: monthly_income
+        description: Original income bracket text, e.g. "10001 to 25000" or "No Income".
+      - name: monthly_income_min
+        description: Lower bound of the income bracket; zero for no income.
+      - name: monthly_income_max
+        description: Upper bound of the income bracket; null for the open-ended "More than 50000".
+
+  - name: gold_daily_sales
+    description: Daily order count and total sales amount per restaurant city.
+    columns:
+      - name: order_count
+        description: Number of orders placed on that date in that city.
+      - name: sales_amount
+        description: Sum of order sales amounts for the day and city.
